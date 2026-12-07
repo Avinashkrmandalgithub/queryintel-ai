@@ -1,0 +1,165 @@
+{
+    "version": "1.0.0",
+    "domain": "ecommerce",
+    "currency": "INR",
+    "timezone": "Asia/Kolkata",
+    "sql_dialect": "postgresql",
+
+    "allowed_views": [
+        "analytics.sales_facts",
+        "analytics.order_facts",
+        "analytics.customer_dim",
+        "analytics.product_dim",
+        "analytics.payment_facts"
+    ],
+
+    "metrics": {
+        "revenue": {
+            "description": "Net sales value of completed orders after discounts",
+            "aliases": ["sales revenue", "net sales", "total sales"],
+            "source": "analytics.sales_facts",
+            "expression": "SUM(revenue)",
+            "date_column": "sales_date"
+        },
+
+        "gross_profit": {
+            "description": "Revenue minus historical cost of goods sold",
+            "aliases": ["gross earnings", "gross profit"],
+            "source": "analytics.sales_facts",
+            "expression": "SUM(gross_profit)",
+            "date_column": "sales_date"
+        },
+
+        "gross_profit_margin": {
+            "description": "Gross profit as a percentage of revenue",
+            "aliases": ["gross margin", "profit margin"],
+            "source": "analytics.sales_facts",
+            "expression": "100.0 * SUM(gross_profit) / NULLIF(SUM(revenue), 0)",
+            "date_column": "sales_date"
+        },
+
+        "units_sold": {
+            "description": "Total product units sold in completed orders",
+            "aliases": ["quantity sold", "sales volume"],
+            "source": "analytics.sales_facts",
+            "expression": "SUM(quantity)",
+            "date_column": "sales_date"
+        },
+
+        "total_orders": {
+            "description": "Number of orders across all statuses",
+            "aliases": ["order count", "number of orders"],
+            "source": "analytics.order_facts",
+            "expression": "COUNT(*)",
+            "date_column": "order_day"
+        },
+
+        "completed_orders": {
+            "description": "Number of completed orders",
+            "aliases": ["successful orders", "completed purchases"],
+            "source": "analytics.order_facts",
+            "expression": "COUNT(*) FILTER (WHERE status = 'completed')",
+            "date_column": "order_day"
+        },
+
+        "average_order_value": {
+            "description": "Average net value of completed orders",
+            "aliases": ["AOV", "average purchase value"],
+            "source": "analytics.order_facts",
+            "expression": "AVG(order_value) FILTER (WHERE status = 'completed')",
+            "date_column": "order_day"
+        },
+
+        "active_customers": {
+            "description": "Distinct customers with completed orders during the selected period",
+            "aliases": ["purchasing customers", "active buyers"],
+            "source": "analytics.order_facts",
+            "expression": "COUNT(DISTINCT customer_id) FILTER (WHERE status = 'completed')",
+            "date_column": "order_day"
+        },
+
+        "cancellation_rate": {
+            "description": "Percentage of orders that are cancelled",
+            "aliases": ["order cancellation percentage"],
+            "source": "analytics.order_facts",
+            "expression": "100.0 * COUNT(*) FILTER (WHERE status = 'cancelled') / NULLIF(COUNT(*), 0)",
+            "date_column": "order_day"
+        },
+
+        "collected_amount": {
+            "description": "Total amount received through successful payments",
+            "aliases": ["payment collection", "money received"],
+            "source": "analytics.payment_facts",
+            "expression": "SUM(collected_amount)",
+            "date_column": "payment_date"
+        },
+
+        "payment_success_rate": {
+            "description": "Successful payment attempts as a percentage of all payment attempts for orders placed in the selected period",
+            "aliases": ["payment success percentage"],
+            "source": "analytics.order_facts",
+            "expression": "100.0 * SUM(successful_payments) / NULLIF(SUM(payment_attempts), 0)",
+            "date_column": "order_day"
+        }
+    },
+
+    "ambiguity_rules": [
+        {
+            "phrases": ["best performing", "top performing", "best product"],
+            "action": "clarify",
+            "question": "Should performance be measured by revenue, gross profit, or units sold?",
+            "options": ["revenue", "gross_profit", "units_sold"]
+        },
+        {
+            "phrases": ["money made", "earnings", "how much did we make"],
+            "action": "clarify",
+            "question": "Do you mean revenue, gross profit, or collected payments?",
+            "options": ["revenue", "gross_profit", "collected_amount"]
+        },
+        {
+            "phrases": ["best selling", "most sold"],
+            "action": "resolve",
+            "metric": "units_sold"
+        },
+        {
+            "phrases": ["profit"],
+            "action": "resolve",
+            "metric": "gross_profit"
+        }
+    ],
+
+    "time_rules": {
+        "today": "Current calendar date in Asia/Kolkata",
+        "yesterday": "Previous calendar date in Asia/Kolkata",
+        "this_month": "Current calendar month to date",
+        "last_month": "Previous complete calendar month",
+        "this_year": "Current calendar year to date",
+        "last_year": "Previous complete calendar year",
+        "unspecified": "All available dates unless clarification is necessary"
+    },
+
+    "business_rules": [
+        "Revenue includes completed orders only.",
+        "Cancelled and pending orders are excluded from revenue.",
+        "Use historical transaction prices for sales calculations.",
+        "Never substitute current catalog prices for historical prices.",
+        "Gross profit is not net profit.",
+        "Collected amount includes successful payments only.",
+        "Use payment_date for actual collection-date analytics.",
+        "Use distinct order IDs when counting orders from sales facts.",
+        "Do not join different fact grains without appropriate aggregation.",
+        "Use NULLIF to prevent division by zero.",
+        "Product categories and customer locations reflect current attributes.",
+        "Do not invent missing business data."
+    ],
+
+    "unsupported_metrics": [
+        "net_profit",
+        "operating_profit",
+        "inventory_stock",
+        "refund_amount",
+        "tax_amount",
+        "shipping_cost",
+        "customer_acquisition_cost"
+    ]
+}

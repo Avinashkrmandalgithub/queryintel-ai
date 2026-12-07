@@ -30,6 +30,14 @@ class Settings(BaseSettings):
     db_pool_min_size: int = Field(default=1, ge=1)
     db_pool_max_size: int = Field(default=5, ge=1, le=10)
 
+    jwt_secret_key: SecretStr = Field(min_length=32)
+
+    jwt_access_token_expire_minutes: int = Field(
+        default=30,
+        ge=5,
+        le=60,
+    )
+
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
         env_file_encoding="utf-8",

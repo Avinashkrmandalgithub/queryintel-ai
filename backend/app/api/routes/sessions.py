@@ -2,6 +2,9 @@ from contextlib import contextmanager
 from time import perf_counter
 from uuid import UUID
 
+from app.schemas.session import RenameSessionRequest
+from fastapi import Response
+
 import psycopg
 
 from fastapi import (
@@ -244,3 +247,59 @@ def ask_in_session(
         session_id=session_id,
         history_id=history_id,
     )
+
+@router.patch(
+    "/{session_id}",
+    response_model=SessionResponse,
+)
+def rename_session(
+    session_id: UUID,
+    payload: RenameSessionRequest,
+    request: Request,
+    user=Depends(get_current_user),
+):
+
+    with database_connection(request) as conn:
+
+        session = SessionRepository.rename_session(
+            conn,
+            session_id,
+            user["id"],
+            payload.title,
+        )
+
+        if not session:
+            raise HTTPException(
+                status_code=404,
+                detail="Session not found",
+            )
+
+        return session
+
+
+@router.delete(
+    "/{session_id}",
+    status_code=204,
+    response_class=Response,
+)
+def delete_session(
+    session_id: UUID,
+    request: Request,
+    user=Depends(get_current_user),
+):
+
+    with database_connection(request) as conn:
+
+        deleted = SessionRepository.delete_session(
+            conn,
+            session_id,
+            user["id"],
+        )
+
+        if not deleted:
+            raise HTTPException(
+                status_code=404,
+                detail="Session not found",
+            )
+
+    return Response(status_code=204)

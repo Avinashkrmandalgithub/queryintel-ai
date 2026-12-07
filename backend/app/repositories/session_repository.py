@@ -225,3 +225,35 @@ class SessionRepository:
             """,
             (session_id, user_id, limit, offset),
         ).fetchall()
+
+    @staticmethod
+    def rename_session(conn, session_id, user_id, title):
+
+        return conn.execute(
+            """
+            UPDATE app.query_sessions
+            SET title = %s,
+                updated_at = NOW()
+            WHERE id = %s
+              AND user_id = %s
+              AND deleted_at IS NULL
+            RETURNING id, title, created_at, updated_at
+            """,
+            (title, session_id, user_id),
+        ).fetchone()
+
+    @staticmethod
+    def delete_session(conn, session_id, user_id):
+
+        return conn.execute(
+            """
+            UPDATE app.query_sessions
+            SET deleted_at = NOW(),
+                updated_at = NOW()
+            WHERE id = %s
+              AND user_id = %s
+              AND deleted_at IS NULL
+            RETURNING id
+            """,
+            (session_id, user_id),
+        ).fetchone()

@@ -5,6 +5,9 @@ from fastapi import (
     Request,
 )
 
+from fastapi import Response
+from app.schemas.auth import UpdateProfileRequest
+
 from psycopg.errors import UniqueViolation
 
 from app.core.config import get_settings
@@ -144,3 +147,105 @@ def admin_check(
         "role": user["role"],
         "message": "Admin access granted",
     }
+
+@router.post("/browser-login")
+def browser_login(
+    payload: LoginRequest,
+    request: Request,
+    response: Response,
+):
+
+    if request.headers.get("X-QueryIntel-Client") != "browser":
+        raise HTTPException(
+            status_code=403,
+            detail="Invalid browser request",
+        )
+
+    settings = get_settings()
+
+    # Reuse existing authentication
+    result = login(payload, request)
+
+    response.set_cookie(
+        key="queryintel_access",
+        value=result.access_token,
+        httponly=True,
+        secure=settings.app_env != "development",
+        samesite="strict",
+        max_age=result.expires_in,
+        path="/api/v1",
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return {
+        "authenticated": True,
+        "expires_in": result.expires_in,
+    }
+
+
+@router.post("/logout")
+def browser_logout(
+    request: Request,
+    response: Response,
+):
+
+    if request.headers.get("X-QueryIntel-Client") != "browser":
+        raise HTTPException(
+            status_code=403,
+            detail="Invalid browser request",
+        )
+
+    response.delete_cookie(
+        key="queryintel_access",
+        path="/api/v1",
+        httponly=True,
+        secure=get_settings().app_env != "development",
+        samesite="strict",
+    )
+
+    response.headers["Cache-Control"] = "no-store"
+
+    return {
+        "authenticated": False,
+    }
+
+@router.patch(
+    "/me",
+    response_model=UserResponse,
+)
+def update_profile(
+    payload: UpdateProfileRequest,
+    request: Request,
+    user=Depends(get_current_user),
+):
+
+    with request.app.state.app_pool.connection() as conn:
+
+        updated = conn.execute(
+            """
+            UPDATE app.users
+            SET name = %s
+            WHERE id = %s
+              AND is_active = TRUE
+            RETURNING
+                id,
+                name,
+                email,
+                role,
+                is_active,
+                created_at
+            """,
+            (
+                payload.name,
+                user["id"],
+            ),
+        ).fetchone()
+
+    if not updated:
+        raise HTTPException(
+            status_code=404,
+            detail="User not found",
+        )
+
+    return updated

@@ -120,13 +120,20 @@ def get_current_user(
     ),
 ):
 
-    if credentials is None:
+    if credentials is not None:
+        token = credentials.credentials
 
+    else:
+        # Browser cookie authentication
+        if request.headers.get("X-QueryIntel-Client") != "browser":
+            raise unauthorized()
+
+        token = request.cookies.get("queryintel_access")
+
+    if not token:
         raise unauthorized()
 
-    user_id = decode_access_token(
-        credentials.credentials
-    )
+    user_id = decode_access_token(token)
 
     with request.app.state.app_pool.connection() as conn:
 
@@ -136,7 +143,6 @@ def get_current_user(
         )
 
     if not user or not user["is_active"]:
-
         raise unauthorized()
 
     return user

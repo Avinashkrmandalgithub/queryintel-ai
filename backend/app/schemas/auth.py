@@ -59,3 +59,16 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
     expires_in: int
+
+
+class UpdateProfileRequest(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+    )
+
+    name: str = Field(
+        min_length=2,
+        max_length=100,
+    )

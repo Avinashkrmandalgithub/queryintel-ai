@@ -45,3 +45,15 @@ class SessionQueryResponse(QueryResponse):
 
     session_id: UUID
     history_id: UUID
+
+class RenameSessionRequest(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True,
+    )
+
+    title: str = Field(
+        min_length=1,
+        max_length=100,
+    )

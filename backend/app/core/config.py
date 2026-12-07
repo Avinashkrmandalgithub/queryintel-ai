@@ -38,6 +38,12 @@ class Settings(BaseSettings):
         le=60,
     )
 
+    # openai_api_key: SecretStr | None = None
+    # openai_model: str = "gpt-6-luna"
+
+    gemini_api_key: SecretStr | None = None
+    gemini_model: str = "gemini-3.5-flash-lite"
+
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
         env_file_encoding="utf-8",

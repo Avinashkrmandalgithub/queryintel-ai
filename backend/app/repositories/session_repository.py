@@ -1,8 +1,11 @@
-
 from psycopg.types.json import Jsonb
 
 
 class SessionRepository:
+
+    # ----------------------------------------
+    # Create conversation
+    # ----------------------------------------
 
     @staticmethod
     def create_session(conn, user_id, title):
@@ -23,6 +26,10 @@ class SessionRepository:
             (user_id, title),
         ).fetchone()
 
+    # ----------------------------------------
+    # List active conversations
+    # ----------------------------------------
+
     @staticmethod
     def list_sessions(conn, user_id, limit, offset):
 
@@ -35,11 +42,16 @@ class SessionRepository:
                 updated_at
             FROM app.query_sessions
             WHERE user_id = %s
+              AND deleted_at IS NULL
             ORDER BY updated_at DESC, id DESC
             LIMIT %s OFFSET %s
             """,
             (user_id, limit, offset),
         ).fetchall()
+
+    # ----------------------------------------
+    # Retrieve owned active conversation
+    # ----------------------------------------
 
     @staticmethod
     def get_session(conn, session_id, user_id):
@@ -53,10 +65,15 @@ class SessionRepository:
                 updated_at
             FROM app.query_sessions
             WHERE id = %s
-            AND user_id = %s
+              AND user_id = %s
+              AND deleted_at IS NULL
             """,
             (session_id, user_id),
         ).fetchone()
+
+    # ----------------------------------------
+    # Start a new analytics query
+    # ----------------------------------------
 
     @staticmethod
     def start_query(
@@ -64,12 +81,13 @@ class SessionRepository:
         session_id,
         user_id,
         question,
-        selected_metric,
+        selected_metric=None,
     ):
 
         clarified_question = (
             f"{question} [Selected metric: {selected_metric}]"
-            if selected_metric else None
+            if selected_metric
+            else None
         )
 
         return conn.execute(
@@ -87,7 +105,8 @@ class SessionRepository:
                 'pending'
             FROM app.query_sessions
             WHERE id = %s
-            AND user_id = %s
+              AND user_id = %s
+              AND deleted_at IS NULL
             RETURNING id
             """,
             (
@@ -97,6 +116,10 @@ class SessionRepository:
                 user_id,
             ),
         ).fetchone()
+
+    # ----------------------------------------
+    # Save query result and audit event
+    # ----------------------------------------
 
     @staticmethod
     def finish_query(
@@ -112,7 +135,8 @@ class SessionRepository:
 
         payload = (
             Jsonb(result.model_dump(mode="json"))
-            if result is not None else None
+            if result is not None
+            else None
         )
 
         updated = conn.execute(
@@ -131,20 +155,20 @@ class SessionRepository:
                 result_payload = %s
             FROM app.query_sessions AS s
             WHERE h.id = %s
-            AND h.session_id = s.id
-            AND s.id = %s
-            AND s.user_id = %s
+              AND h.session_id = s.id
+              AND s.id = %s
+              AND s.user_id = %s
             RETURNING h.id
             """,
             (
                 status,
-                result.sql if result else None,
-                result.model_name if result else None,
-                result.execution_time_ms if result else None,
+                result.sql if result is not None else None,
+                result.model_name if result is not None else None,
+                result.execution_time_ms if result is not None else None,
                 elapsed_ms,
-                result.row_count if result else None,
-                result.input_tokens if result else None,
-                result.output_tokens if result else None,
+                result.row_count if result is not None else None,
+                result.input_tokens if result is not None else None,
+                result.output_tokens if result is not None else None,
                 error_message,
                 payload,
                 history_id,
@@ -156,12 +180,14 @@ class SessionRepository:
         if not updated:
             raise RuntimeError("History record unavailable")
 
+        # Update conversation activity timestamp.
+        # Already-started queries may finish after soft deletion.
         conn.execute(
             """
             UPDATE app.query_sessions
             SET updated_at = NOW()
             WHERE id = %s
-            AND user_id = %s
+              AND user_id = %s
             """,
             (session_id, user_id),
         )
@@ -171,6 +197,7 @@ class SessionRepository:
             "rejected": "warning",
         }.get(status, "info")
 
+        # Record query activity for security auditing
         conn.execute(
             """
             INSERT INTO app.audit_logs (
@@ -193,6 +220,10 @@ class SessionRepository:
                 }),
             ),
         )
+
+    # ----------------------------------------
+    # Retrieve active conversation history
+    # ----------------------------------------
 
     @staticmethod
     def get_history(
@@ -219,12 +250,22 @@ class SessionRepository:
             INNER JOIN app.query_sessions AS s
                 ON h.session_id = s.id
             WHERE s.id = %s
-            AND s.user_id = %s
+              AND s.user_id = %s
+              AND s.deleted_at IS NULL
             ORDER BY h.created_at DESC, h.id DESC
             LIMIT %s OFFSET %s
             """,
-            (session_id, user_id, limit, offset),
+            (
+                session_id,
+                user_id,
+                limit,
+                offset,
+            ),
         ).fetchall()
+
+    # ----------------------------------------
+    # Rename active conversation
+    # ----------------------------------------
 
     @staticmethod
     def rename_session(conn, session_id, user_id, title):
@@ -232,15 +273,28 @@ class SessionRepository:
         return conn.execute(
             """
             UPDATE app.query_sessions
-            SET title = %s,
+            SET
+                title = %s,
                 updated_at = NOW()
             WHERE id = %s
               AND user_id = %s
               AND deleted_at IS NULL
-            RETURNING id, title, created_at, updated_at
+            RETURNING
+                id,
+                title,
+                created_at,
+                updated_at
             """,
-            (title, session_id, user_id),
+            (
+                title,
+                session_id,
+                user_id,
+            ),
         ).fetchone()
+
+    # ----------------------------------------
+    # Soft-delete conversation
+    # ----------------------------------------
 
     @staticmethod
     def delete_session(conn, session_id, user_id):
@@ -248,12 +302,16 @@ class SessionRepository:
         return conn.execute(
             """
             UPDATE app.query_sessions
-            SET deleted_at = NOW(),
+            SET
+                deleted_at = NOW(),
                 updated_at = NOW()
             WHERE id = %s
               AND user_id = %s
               AND deleted_at IS NULL
             RETURNING id
             """,
-            (session_id, user_id),
+            (
+                session_id,
+                user_id,
+            ),
         ).fetchone()

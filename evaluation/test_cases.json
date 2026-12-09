@@ -1,0 +1,62 @@
+[
+  {
+    "id": "TC001",
+    "category": "revenue",
+    "question": "What is our total revenue?",
+    "expected_rows": [["53800.00"]],
+    "numeric_columns": [0]
+  },
+  {
+    "id": "TC002",
+    "category": "profit",
+    "question": "What is our total gross profit?",
+    "expected_rows": [["11300.00"]],
+    "numeric_columns": [0]
+  },
+  {
+    "id": "TC003",
+    "category": "aggregation",
+    "question": "How many orders are there across all statuses?",
+    "expected_rows": [[4]],
+    "numeric_columns": [0]
+  },
+  {
+    "id": "TC004",
+    "category": "grouping",
+    "question": "Show product name and total revenue for each product with completed sales. Return these two columns only.",
+    "expected_rows": [
+      ["Laptop", "47000.00"],
+      ["Keyboard", "3800.00"],
+      ["Mouse", "3000.00"]
+    ],
+    "numeric_columns": [1]
+  },
+  {
+    "id": "TC005",
+    "category": "average",
+    "question": "What is the average order value for completed orders?",
+    "expected_rows": [["26900.00"]],
+    "numeric_columns": [0]
+  },
+  {
+    "id": "TC006",
+    "category": "percentage",
+    "question": "What percentage of all orders were cancelled?",
+    "expected_rows": [["25.00"]],
+    "numeric_columns": [0]
+  },
+  {
+    "id": "TC007",
+    "category": "distinct_count",
+    "question": "How many distinct customers have completed at least one order?",
+    "expected_rows": [[2]],
+    "numeric_columns": [0]
+  },
+  {
+    "id": "TC008",
+    "category": "date_filter",
+    "question": "How many units were sold through completed orders in November 2026?",
+    "expected_rows": [[6]],
+    "numeric_columns": [0]
+  }
+]

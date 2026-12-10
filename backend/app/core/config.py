@@ -44,6 +44,16 @@ class Settings(BaseSettings):
     gemini_api_key: SecretStr | None = None
     gemini_model: str = "gemini-3.5-flash-lite"
 
+    # Production resource protection
+    allow_registration: bool = False
+
+    # Daily limits
+    daily_ai_limit: int = Field(default=10, ge=1)
+
+    daily_report_limit: int = Field(default=20, ge=1)
+
+    login_minute_limit: int = Field(default=30, ge=1)
+
     model_config = SettingsConfigDict(
         env_file=ROOT_DIR / ".env",
         env_file_encoding="utf-8",

@@ -1,4 +1,3 @@
-
 import logging
 
 from time import perf_counter
@@ -17,6 +16,7 @@ from psycopg_pool import PoolTimeout
 from pydantic import ValidationError
 
 from app.security.auth import get_current_user
+from app.services.quota import reserve_quota
 
 from app.schemas.query import (
     QueryRequest,
@@ -124,6 +124,7 @@ def generate_query(
             )
 
         # Generate structured SQL using Gemini
+        reserve_quota(request, "ai_generation")
         return generate_sql(
             question=payload.question,
             database_schema=database_schema,

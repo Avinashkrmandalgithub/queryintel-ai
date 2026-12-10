@@ -12,6 +12,8 @@ from psycopg.errors import UniqueViolation
 
 from app.core.config import get_settings
 
+from app.services.quota import reserve_quota
+
 from app.schemas.auth import (
     RegisterRequest,
     LoginRequest,
@@ -46,6 +48,16 @@ def register(
     payload: RegisterRequest,
     request: Request,
 ):
+    settings = get_settings()
+
+    if (
+        settings.app_env != "development"
+        and not settings.allow_registration
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Public registration is disabled.",
+        )
 
     password_hash = hash_password(
         payload.password.get_secret_value()
@@ -82,6 +94,7 @@ def login(
 ):
 
     settings = get_settings()
+    reserve_quota(request, "login")
 
     with request.app.state.app_pool.connection() as conn:
 

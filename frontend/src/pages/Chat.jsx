@@ -610,6 +610,9 @@ export default function Chat({ onLogout }) {
                   <QueryResult
                     result={message.result_payload}
                     disabled={!!busy}
+                    sessionId={activeSession}
+                    historyId={message.id}
+                    onLogout={onLogout}
                     onResolve={
                       index === messages.length - 1
                         ? (option) => resolveClarification(message, option)

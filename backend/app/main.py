@@ -6,6 +6,7 @@ from app.api.router import api_router
 from app.core.config import get_settings
 from app.db.connection import create_pool
 from app.ai.context import get_database_schema
+from app.api.routes.reports import router as reports_router
 
 
 settings = get_settings()
@@ -27,7 +28,7 @@ async def lifespan(app: FastAPI):
         app.state.analytics_pool = analytics_pool
 
         print("Database connection pools initialized")
-        
+
         app.state.database_schema = get_database_schema(
         app.state.analytics_pool
         )
@@ -55,6 +56,11 @@ app = FastAPI(
 
 app.include_router(
     api_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    reports_router,
     prefix="/api/v1",
 )
 

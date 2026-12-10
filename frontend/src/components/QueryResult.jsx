@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { format } from "sql-formatter";
 
 import {
@@ -10,6 +10,7 @@ import {
   Code2,
   AlertCircle,
   Download,
+  LoaderCircle,
 } from "lucide-react";
 
 import {
@@ -26,7 +27,7 @@ import {
   Tooltip,
   Legend,
 } from "recharts";
-import { exportCSV } from "../utils/exportCSV";
+import { downloadReport } from "../services/api";
 
 const COLORS = ["#2dd4bf", "#818cf8", "#38bdf8"];
 function formatSQL(sql) {
@@ -201,27 +202,44 @@ function ResultChart({ result }) {
   );
 }
 
-export default function QueryResult({ result, onResolve, disabled }) {
+export default function QueryResult({
+  result,
+  onResolve,
+  disabled,
+  sessionId,
+  historyId,
+  onLogout,
+}) {
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState("");
 
   const [exportError, setExportError] = useState("");
+  const [exporting, setExporting] = useState(false);
 
-function downloadResults() {
-  try {
-    exportCSV(
-      result.columns,
-      result.rows,
-      `queryintel-results-${Date.now()}.csv`,
-    );
+  const exportLockRef = useRef(false);
 
+  async function downloadResults() {
+    if (exportLockRef.current || disabled) return;
+
+    exportLockRef.current = true;
+
+    setExporting(true);
     setExportError("");
-  } catch (err) {
-    setExportError(
-      err.message || "Unable to export results.",
-    );
+
+    try {
+      await downloadReport(sessionId, historyId);
+    } catch (err) {
+      if (err.status === 401) {
+        onLogout?.();
+        return;
+      }
+
+      setExportError(err.message || "Unable to export report.");
+    } finally {
+      exportLockRef.current = false;
+      setExporting(false);
+    }
   }
-}
 
   async function copySQL() {
     try {
@@ -279,29 +297,34 @@ function downloadResults() {
               <ResultChart result={result} />
 
               {result.rows?.length > 0 && (
-  <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs text-slate-400">
+                    {result.row_count} records returned
+                  </span>
 
-    <span className="text-xs text-slate-400">
-      {result.row_count} records returned
-    </span>
+                  <button
+                    type="button"
+                    onClick={downloadResults}
+                    disabled={disabled || exporting || !sessionId || !historyId}
+                    aria-busy={exporting}
+                    className="flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-2 text-xs text-teal-400 transition hover:bg-teal-500/10 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {exporting ? (
+                      <LoaderCircle size={16} className="animate-spin" />
+                    ) : (
+                      <Download size={16} />
+                    )}
 
-    <button
-      type="button"
-      onClick={downloadResults}
-      className="flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-2 text-xs text-teal-400 transition hover:bg-teal-500/10"
-    >
-      <Download size={16} />
-      Export CSV
-    </button>
+                    {exporting ? "Exporting..." : "Export CSV"}
+                  </button>
 
-    {exportError && (
-      <p role="alert" className="w-full text-xs text-red-400">
-        {exportError}
-      </p>
-    )}
-
-  </div>
-)}
+                  {exportError && (
+                    <p role="alert" className="w-full text-xs text-red-400">
+                      {exportError}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {result.rows?.length > 0 ? (
                 <div className="overflow-x-auto rounded-xl border border-slate-800">

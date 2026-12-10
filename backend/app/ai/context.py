@@ -1,13 +1,11 @@
 import json
 
+from pathlib import Path
 from functools import lru_cache
-
-from app.core.config import ROOT_DIR
 
 
 GLOSSARY_PATH = (
-    ROOT_DIR
-    / "database"
+    Path(__file__).resolve().parent
     / "semantic"
     / "business_glossary.json"
 )

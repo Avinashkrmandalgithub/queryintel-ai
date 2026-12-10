@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.db.connection import create_pool
+from app.ai.context import get_database_schema
 
 
 settings = get_settings()
@@ -26,6 +27,10 @@ async def lifespan(app: FastAPI):
         app.state.analytics_pool = analytics_pool
 
         print("Database connection pools initialized")
+        
+        app.state.database_schema = get_database_schema(
+        app.state.analytics_pool
+        )
 
         yield
 
